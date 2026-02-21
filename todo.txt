@@ -1,0 +1,213 @@
+- Fix verbose log setting, it is not behaving correctly, then search code for WARNING and remove the hard code.
+- Search code for WARNING and comment out or fix.
+
+- optionally skip adding the LLM (assistant) memory, ask Grok for help, but it would be something like this
+
+	Add env SKIP_ASSISTANT_ADD=true. In _background_add, check
+
+	skip_assistant = self._get_setting('SKIP_ASSISTANT_ADD', bool, default=False)
+	if skip_assistant:
+ 	   conversation_turn = conversation_turn[:1]  # only user
+
+
+- change bools to strings and then use true and false and test for true in code, if not true then it's false
+- set global and environment infer to true
+
+- test the options for adding memories that work, see changes logs for the options
+
+
+-------------------------------------------------------------------------------------------------------
+
+
+I would like to upate my pipe so that it's a hybrid design.
+I intend to use the pipe with infer off.
+I would like to save the full memory.
+Create and save facts for the memory (as separatre memories).
+Add categories to the memories.
+Add categories to the facts, but I might skip this, the facts are short and it's more likely pointless to add categories to them.
+
+
+
+When the pipe receives the memory (chat text) the pipe will do the following:
+
+1. make a call to the LLM and get facts for the memory, make sure there is a setting for this, code should be in it's own function
+2. make a call to the LLM and get categories for the memory, make sure there is a setting for this, code should be in it's own function
+3. make a call to the LLM and get categories for each fact, make sure there is a setting for this, code should be in it's own function
+
+
+
+-------------------------------------------------------------------------------------------------------
+
+
+Here is my latest pipe script. There are two updates I would like to make.
+
+
+
+
+
+
+
+Set User ID to UUID
+
+
+
+From docs (mem0/OpenMemory API ref): MCP has user endpoints (/api/v1/users). When the app adds a memory with "user_id": "garciaba79", MCP first calls /users (get or create) — if new, it generates a UUID ("3e54eead-..."), saves it in Postgres (users table), and links the alias.
+
+App saves the UUID (from first add response or separate /users call) locally (browser storage or session).
+
+For adds/searches, app uses the UUID as mem0's "user_id" (string in Qdrant/Postgres).
+
+Your script filters by alias string — misses UUID memories.
+
+App UI filters by alias or UUID (via MCP) — misses pipe's string memories.
+
+
+
+Fix for Pipe
+
+Call MCP /api/v1/users first to get/create UUID for "garciaba79", then use it in mem0.add/search.
+
+In pipe (_resolve_user_id or add/search):
+
+Pythonmcp_url = "http://openmemory-mcp:8765/api/v1"  # Your MCP port
+
+user_payload = {"name": "garciaba79"}  # Alias
+
+response = requests.post(f"{mcp_url}/users", json=user_payload)
+
+user_uuid = response.json()["id"]  # UUID
+
+# Then use user_uuid as user_id in mem0 calls
+
+Align metadata (add "app_name": "openmemory").
+
+
+
+I would like to update the pipe for two things.
+
+
+
+1. add a UUID for the user
+
+2. if the UUID is not set then first thing to do is make a request to get the UUID for the user and save into memory
+
+3. save the UUID in memory keyed to the user, that way if the user changes the pipe will get the UUID for the new user and save to memory keyed
+
+
+
+
+
+
+
+
+
+Set the pipeline to the same app as the OpenMemory app
+
+
+
+This is what I will do.
+
+I will set the pipe app to "openmemory" and source to "openwebui".
+
+I know the openwebui is via the pipeline.
+
+
+
+
+
+
+-------------------------------------------------------------------------------------------------------
+
+I can add a separate call to LLM to get categories and add to metadata.
+
+-------------------------------------------------------------------------------------------------------
+
+Make sure the graph is enabled if possible.
+Enable graph, make sure it's an option
+"graph_store" (e.g., Neo4j provider).
+
+
+-------------------------------------------------------------------------------------------------------
+
+
+
+Here is my latest script. Examine the script code.
+
+
+
+I don't like the bool valves. I pretty much can't get them to work. Whatever the hard coded value is in the script when getting the bool setting is what is used in the live code.
+
+
+
+I want to change the bool settings from bool to string and then add in the description that they are yes or no.
+
+You can leave the setting names the way they are.
+
+I expect the user to set those valves or environment values to yes or no.
+
+
+
+Then we will have to add a special case in the _get_setting code. The code will have to look specifically for the bool settings names and if the setting name matches one of them then the code should test the value for yes or no. If yes then return true. If anything else then return false.
+
+
+
+Don't make the changes yet. What do you think? Will this work?
+
+
+-------------------------------------------------------------------------------------------------------
+
+
+Optional additions worth considering (only add if you need them)
+You can safely add any of these later — they're all free-form:
+
+"chat_id" or "session_id" — if you ever enable per-chat isolation (run_id is already there but not always human-readable)
+"model" — e.g. which LLM generated the assistant response
+"length" or "token_count" — rough size estimate for truncation logic later
+"importance" — manual or LLM-scored priority (0–1 float)
+"tags" — list of keywords/categories (even without infer=True)
+
+
+-------------------------------------------------------------------------------------------------------
+
+
+Technically, I could add a setting for adding facts and categories. Then in the pipe I can call the model to get facts or categories (probably not a good idea for categories) and then in the outlet I can add/pass facts to mem0. This wouldn't be natural and would be custom. It would add facts but not be natural by mem0, but it would be similar to what mem0 does. As long as I set the role to something like "fact" it might work pretty good.
+
+Better alternatives (ranked by cleanliness)
+
+Best (recommended): Flip MEM0_INFER=true for OpenWebUI chats only
+Use an env var or valve like MEM0_INFER_OW=true
+In _background_add: infer = self._get_setting('MEM0_INFER_OW', bool, default=False) if "openwebui" in active_metadata.get("app", "") else infer
+→ Native mem0 behavior, facts + categories + relations + reconciliation all work as designed
+
+Clean hybrid (if you must keep infer=False in some places):
+Add a post-add hook or separate background task that calls mem0's internal extraction logic manually (not public API, but you can copy their prompt + call your LLM → then .add(fact, metadata={"role": "fact", "category": cat}) for each extracted fact).
+Still custom, but at least re-uses their prompt.
+Your idea (manual extraction in pipe + role="fact")
+Works, low risk of breaking mem0 internals, easy to toggle.
+Suggested tweaks if you go this route:
+Extract facts/categories with a dedicated small/fast model call (liquidai_lfm2.5-1.2b is fine)
+Store each fact separately: await memory.add(fact, user_id=..., metadata={"role": "fact", "category": cat, "source": "manual_extraction", ...})
+In inlet: prefer [${category}] ${memory} when role=="fact"
+
+
+My recommendation right now
+Since you're already deep in the pipeline code and happy with manual control:
+
+Go with your idea #3 for now — it's the fastest way to get facts/categories without flipping infer globally.
+Add a valve ENABLE_MANUAL_FACT_EXTRACTION: bool = False
+When enabled: after normal add, run one LLM call to extract facts/categories from the full turn, then add each as separate memories with role: "fact" and category in metadata.
+In inlet injection: add special handling
+
+Pythonif role == "fact":
+    prefix_label = f"[{category or 'Fact'}] "
+elif role:
+    prefix_label = f"[{role.capitalize()}] "
+else:
+    prefix_label = "[Memory] "
+That gives you the visual distinction you want without much complexity.
+If you want the 8–12 line snippet for the manual extraction step (prompt + loop over results → add each fact), just say so and I'll write it.
+Otherwise — current setup with roles is already good; adding manual facts is a reasonable next incremental step if you really want them now.
+
+
+
+

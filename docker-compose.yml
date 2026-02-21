@@ -1,0 +1,76 @@
+name: openmemory
+
+services:
+  pipelines:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: openmemory-pipelines
+    restart: always
+    ports:
+      - "10009:9099"
+    volumes:
+      - ./pipelines:/app/pipelines
+    environment:
+      # Pipeline Loading
+      - PIPELINES_URLS=file:///app/pipelines/openmemory.py
+
+      # LM Studio Connection
+      - OPENAI_API_KEY=lmstudio
+      - OPENAI_BASE_URL=http://192.168.1.100:1234/v1
+
+      # mem0 / Qdrant Core
+      - MEM0_USER_ID=garciaba79
+      - USE_SESSION_MEMORIES=false
+      - QDRANT_HOST=qdrant
+      - QDRANT_PORT=6333
+      - QDRANT_COLLECTION=openmemory
+
+      # LLM for mem0
+      - MEM0_LLM_MODEL=liquidai_lfm2.5-1.2b-instruct
+      - MEM0_LLM_TEMPERATURE=0.1
+      - MEM0_LLM_MAX_TOKENS=1500
+
+      # Embedder for mem0
+      - MEM0_EMBEDDER_MODEL=text-embedding-bge-m3
+      - MEM0_EMBEDDING_DIMS=1024
+
+      # Memory Retrieval & Injection
+      - MEM0_INFER=false
+      - MEM0_SEARCH_LIMIT=5
+      - MEM0_MEMORY_INJECTION_PREFIX="Relevant context from previous conversations:"
+      - MEM0_MIN_SCORE=0.60
+      - MEM0_MEMORY_TRUNCATE_LIMIT=4000
+      - INJECTION_POSITION=new_system
+
+      # Metadata & Filtering
+      - ENABLE_METADATA_FILTER=false
+      - METADATA_FILTER_KEY=app
+      - METADATA_FILTER_VALUE=openwebui
+      - METADATA_EXTRA={"app":"openwebui","source":"pipeline"}
+
+      # Pipeline Control & Reliability
+      - ENABLE_GLOBAL=true
+      - PRIORITY=0
+      - RETRY_COUNT=0
+
+      # Logging
+      - LOG_LEVEL=INFO
+      - ENABLE_COMMON_LOG=true
+      - ENABLE_STATUS_LOG=true
+      - ENABLE_VERBOSE_LOG=true
+      - ENABLE_ERROR_LOG=true
+
+      # Misc
+      - RESET_PIPELINES_DIR=false
+
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+    networks:
+      - openmemory_network
+
+networks:
+  openmemory_network:
+    name: openmemory_default
+    external: true

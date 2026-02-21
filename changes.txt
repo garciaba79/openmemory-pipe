@@ -1,0 +1,61 @@
+
+v1
+-------------------------------------------------------------------------------------------------------
+
+The pipe is working, retrieves memories and injects memories into the chat prompt.
+I tested global chat sessions and it's working.
+
+I have not tested sessions chats or custom session IDs
+I have not tested multi user chats.
+I have not tested any pipe valve settings.
+
+The verbose logging pipe valve setting doesn't work.
+
+
+
+v1
+-------------------------------------------------------------------------------------------------------
+
+Improved the pipe.
+I have tested the options below.
+
+
+
+v3
+-------------------------------------------------------------------------------------------------------
+
+Improved the pipe.
+I have improved the memory injection in the inlet.
+Memories are added with the User or Assistant role.
+I have only tested this with infer off.
+I need to test the options below that work to make sure they still work with this pipe version.
+
+
+
+
+notes
+-------------------------------------------------------------------------------------------------------
+
+LM Studio OpenAI API only supports json_schema.
+The mem0 OpenAI requests json_object and doesn't work.
+
+
+
+I can use openai or lmstudio with infer disabled. ---- test both to see which works better
+
+
+
+options
+-------------------------------------------------------------------------------------------------------
+
+openai - no infer ---- works, adds the complete user message and assistant response, no facts or categories
+openai - infer - format not set ---- doesn't work, mem0 uses json_object and LMS only supports json_schema
+
+lmstudio - no infer ---- works, adds the complete user message and assistant response, no facts or categories
+lmstudio - infer - text ---- works, facts are being extracted and stored granularly. Categories are missing (model limitation or prompt not enforced strongly enough).
+lmstudio - infer - format not set ---- doesn't work, mem0 uses json_object and LMS only supports json_schema
+lmstudio - infer - format provided ---- doesn't work, the LFM model is not producing the format schema correctly. This might work with other models.
+
+
+
+
