@@ -10,7 +10,7 @@ DEPLOY_DIR = pipelines
 # Default target: show help
 help:
 	@echo
-	@echo "OpenMemory Pipeline Management Commands:"
+	@echo "Open WebUI Filter Pipe Management Commands:"
 	@echo "  make build          - Build the pipeline image"
 	@echo "  make up             - Start the pipeline container"
 	@echo "  make down           - Stop the pipeline container"
