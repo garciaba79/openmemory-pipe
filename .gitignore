@@ -1,8 +1,14 @@
+# Standard Python ignores
 # Byte-compiled / optimized / DLL files
 __pycache__/
 *.py[cod]
 *$py.class
 
 # Local environment / Docker artifacts
+# Ignore the entire runtime deployment folder
+# This keeps your settings (valves.json) and caches off GitHub
 .env
 pipelines/
+
+# Local environment variables (API keys, IPs)
+.env
