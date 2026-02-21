@@ -11,6 +11,7 @@ DEPLOY_DIR = pipelines
 help:
 	@echo
 	@echo "Open WebUI Filter Pipe Management Commands:"
+	@echo "  make setup          - Initialize the environment (.env file)"
 	@echo "  make build          - Build the pipeline image"
 	@echo "  make up             - Start the pipeline container"
 	@echo "  make down           - Stop the pipeline container"
@@ -23,6 +24,15 @@ help:
 	@echo "Testing & Inspection:"
 	@echo "  make test           - View summarized memories"
 	@echo "  make test-verbose   - View full JSON metadata"
+
+# Initialize environment
+setup:
+	@if [ ! -f .env ]; then \
+		cp .env.example .env; \
+		echo ".env file created from .env.example. Please edit it with your settings."; \
+	else \
+		echo ".env file already exists."; \
+	fi
 
 # Check if the main mem0 stack is running
 check-network:
